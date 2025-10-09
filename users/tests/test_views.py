@@ -10,6 +10,7 @@ class UserTests(APITestCase):
         self.signup_url = reverse('auth-signup')
         self.login_url = reverse('auth-login')
         self.me_url = reverse('user-me')
+        self.password_change_url = reverse('user-password-change')
 
         self.user_data = {
             'nickname': 'testuser',
@@ -67,3 +68,29 @@ class UserTests(APITestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['nickname'], 'otheruser')
+
+    def test_change_password_success(self):
+        self.authenticate()
+        response = self.client.post(self.password_change_url, {
+            'current_password': 'existingpass',
+            'new_password': 'newsecurepass123'
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('detail', response.data)
+
+        self.client.credentials()
+        login_response = self.client.post(self.login_url, {
+            'nickname': 'existinguser',
+            'password': 'newsecurepass123'
+        })
+        self.assertEqual(login_response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', login_response.data)
+
+    def test_change_password_invalid_current(self):
+        self.authenticate()
+        response = self.client.post(self.password_change_url, {
+            'current_password': 'wrongpass',
+            'new_password': 'anothersecurepass123'
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('current_password', response.data)
